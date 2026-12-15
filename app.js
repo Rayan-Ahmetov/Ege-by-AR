@@ -65,9 +65,9 @@ function injectStyles() {
     .btn-primary { background: linear-gradient(135deg, #3a6fb0, #5b8fd6); color: white; box-shadow: 0 5px 14px rgba(58,111,176,0.35); }
     .btn-secondary { background: var(--card); color: var(--accent); border: 2px solid var(--accent) !important; }
     .btn-warn { background: var(--card); color: var(--bad); border: 2px solid var(--bad) !important; }
-    .ortho-prompt { font-size: 26px; font-weight: 800; text-align: center; margin: 10px 0; }
-    .ortho-options { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
-    .ortho-option { padding: 14px 22px; font-size: 20px; font-weight: 700; border: 2px solid var(--accent); border-radius: 14px; background: var(--card); color: var(--accent); cursor: pointer; font-family: inherit; }
+    .ortho-prompt { font-size: 22px; font-weight: 800; text-align: center; margin: 10px 0; word-break: break-word; line-height: 1.3; }
+    .ortho-options { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+    .ortho-option { padding: 12px 18px; font-size: 17px; font-weight: 700; border: 2px solid var(--accent); border-radius: 14px; background: var(--card); color: var(--accent); cursor: pointer; font-family: inherit; }
     .ortho-option.correct { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
     .ortho-option.wrong { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
   `;
@@ -79,6 +79,7 @@ async function init() {
   if ('serviceWorker' in navigator) {
     try { await navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
+  history.replaceState(null, '');
   progress = loadProgress();
   try {
     const [tRes, wRes] = await Promise.all([
@@ -196,6 +197,15 @@ function showSubjectTopics(subj, topics) {
   });
 }
 
+function showHome() {
+  $topic.classList.remove('active');
+  $home.classList.add('active');
+  $search.value = '';
+  $subjects.classList.remove('hidden');
+  $searchResults.classList.add('hidden');
+  renderHome();
+}
+
 function openTopic(subj, topic) {
   currentSubject = subj;
   currentTopic = topic;
@@ -205,15 +215,21 @@ function openTopic(subj, topic) {
   $topicTitle.textContent = topic.name;
   $ttabs.forEach(t => t.classList.toggle('active', t.dataset.tab === 'rule'));
   renderTab();
+  history.pushState({ screen: 'topic' }, '');
 }
 
 $back.addEventListener('click', () => {
-  $topic.classList.remove('active');
-  $home.classList.add('active');
-  $search.value = '';
-  $subjects.classList.remove('hidden');
-  $searchResults.classList.add('hidden');
-  renderHome();
+  if ($topic.classList.contains('active')) {
+    history.back();
+  } else {
+    showHome();
+  }
+});
+
+window.addEventListener('popstate', () => {
+  if ($topic.classList.contains('active')) {
+    showHome();
+  }
 });
 
 $ttabs.forEach(tab => {
@@ -239,15 +255,10 @@ function renderRule() {
   $topicContent.appendChild(div);
 }
 
-// --- ТРЕНАЖЁР ---
 function renderTrainer() {
-  if (currentTopic.type === 'stress') {
-    renderStressTrainer();
-  } else if (currentTopic.type === 'orthography') {
-    renderOrthoTrainer();
-  } else {
-    $topicContent.innerHTML = '<div class="rule-text">Тренажёр для этой темы скоро появится.</div>';
-  }
+  if (currentTopic.type === 'stress') renderStressTrainer();
+  else if (currentTopic.type === 'orthography') renderOrthoTrainer();
+  else $topicContent.innerHTML = '<div class="rule-text">Тренажёр для этой темы скоро появится.</div>';
 }
 
 function renderStressTrainer() {
@@ -338,24 +349,14 @@ function renderStressTrainer() {
     else if (catSel.value === 'С правилом') list = list.filter(w => w.rule && w.rule !== 'исключение');
     return list;
   }
-
-  function updatePoolKey() {
-    return `${posSel.value}|${catSel.value}|${trainerInfinite}`;
-  }
-
+  function updatePoolKey() { return `${posSel.value}|${catSel.value}|${trainerInfinite}`; }
   function resetTrainer() {
     const pool = getPool();
-    if (trainerInfinite) {
-      trainerRemaining = [...pool];
-      trainerSessionWrong = {};
-    } else {
-      trainerRemaining = null;
-      trainerSessionWrong = {};
-    }
+    if (trainerInfinite) { trainerRemaining = [...pool]; trainerSessionWrong = {}; }
+    else { trainerRemaining = null; trainerSessionWrong = {}; }
     trainerPoolKey = updatePoolKey();
     next();
   }
-
   function pickFrom(list) {
     const weights = list.map(w => 1 + (progress.wrong[w.word] || 0) * 2 + (trainerSessionWrong[w.word] || 0) * 3);
     const total = weights.reduce((a, b) => a + b, 0);
@@ -383,16 +384,10 @@ function renderStressTrainer() {
     wordArea.style.display = 'flex';
 
     const key = updatePoolKey();
-    if (key !== trainerPoolKey) {
-      trainerPoolKey = key;
-      trainerRemaining = null;
-      trainerSessionWrong = {};
-    }
+    if (key !== trainerPoolKey) { trainerPoolKey = key; trainerRemaining = null; trainerSessionWrong = {}; }
 
     if (trainerInfinite) {
-      if (trainerRemaining === null) {
-        trainerRemaining = [...getPool()];
-      }
+      if (trainerRemaining === null) trainerRemaining = [...getPool()];
       if (trainerRemaining.length === 0) {
         wordEl.textContent = 'Все слова пройдены! 🎉';
         wordEl.className = 'word empty';
@@ -447,23 +442,14 @@ function renderStressTrainer() {
     const correctIdx = current.stress_idx;
     const isCorrect = idx === correctIdx;
     const word = current.word;
-
     progress.total++;
-    if (isCorrect) {
-      progress.correct[word] = (progress.correct[word] || 0) + 1;
-      delete progress.wrong[word];
-    } else {
-      progress.wrong[word] = (progress.wrong[word] || 0) + 1;
-      delete progress.correct[word];
-    }
+    if (isCorrect) { progress.correct[word] = (progress.correct[word] || 0) + 1; delete progress.wrong[word]; }
+    else { progress.wrong[word] = (progress.wrong[word] || 0) + 1; delete progress.correct[word]; }
     saveProgress();
 
     if (trainerInfinite) {
-      if (isCorrect) {
-        trainerRemaining = trainerRemaining.filter(w => w.word !== word);
-      } else {
-        trainerSessionWrong[word] = (trainerSessionWrong[word] || 0) + 1;
-      }
+      if (isCorrect) trainerRemaining = trainerRemaining.filter(w => w.word !== word);
+      else trainerSessionWrong[word] = (trainerSessionWrong[word] || 0) + 1;
     }
 
     lettersEl.querySelectorAll('.letter.vowel').forEach(el => {
@@ -474,13 +460,8 @@ function renderStressTrainer() {
     });
 
     const correctWord = word.slice(0, correctIdx) + word[correctIdx].toUpperCase() + word.slice(correctIdx + 1);
-    if (isCorrect) {
-      feedback.textContent = '✅ Верно!';
-      feedback.className = 'feedback correct';
-    } else {
-      feedback.textContent = `❌ Правильно: ${correctWord}`;
-      feedback.className = 'feedback wrong';
-    }
+    if (isCorrect) { feedback.textContent = '✅ Верно!'; feedback.className = 'feedback correct'; }
+    else { feedback.textContent = `❌ Правильно: ${correctWord}`; feedback.className = 'feedback wrong'; }
 
     const r = current.rule || '';
     const ex = current.explain || '';
@@ -494,23 +475,13 @@ function renderStressTrainer() {
   nextBtn.addEventListener('click', next);
   posSel.addEventListener('change', () => { trainerRemaining = null; trainerSessionWrong = {}; trainerPoolKey = ''; next(); });
   catSel.addEventListener('change', () => { trainerRemaining = null; trainerSessionWrong = {}; trainerPoolKey = ''; next(); });
-  infCheck.addEventListener('change', () => {
-    trainerInfinite = infCheck.checked;
-    trainerRemaining = null;
-    trainerSessionWrong = {};
-    trainerPoolKey = '';
-    next();
-  });
-
+  infCheck.addEventListener('change', () => { trainerInfinite = infCheck.checked; trainerRemaining = null; trainerSessionWrong = {}; trainerPoolKey = ''; next(); });
   resetTrainer();
 }
 
 function renderOrthoTrainer() {
   const tasks = currentTopic.tasks || [];
-  if (tasks.length === 0) {
-    $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>';
-    return;
-  }
+  if (tasks.length === 0) { $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>'; return; }
 
   const wordArea = document.createElement('div');
   wordArea.className = 'word-area';
@@ -546,9 +517,7 @@ function renderOrthoTrainer() {
   let current = null;
   let answered = false;
 
-  function pick() {
-    return tasks[Math.floor(Math.random() * tasks.length)];
-  }
+  function pick() { return tasks[Math.floor(Math.random() * tasks.length)]; }
 
   function next() {
     answered = false;
@@ -580,13 +549,8 @@ function renderOrthoTrainer() {
     if (answered) return;
     answered = true;
     const isCorrect = opt === current.answer;
-    if (isCorrect) {
-      feedback.textContent = '✅ Верно!';
-      feedback.className = 'feedback correct';
-    } else {
-      feedback.textContent = `❌ Правильно: ${current.answer}`;
-      feedback.className = 'feedback wrong';
-    }
+    if (isCorrect) { feedback.textContent = '✅ Верно!'; feedback.className = 'feedback correct'; }
+    else { feedback.textContent = `❌ Правильно: ${current.answer}`; feedback.className = 'feedback wrong'; }
     rule.textContent = current.note || '';
     optionsEl.querySelectorAll('.ortho-option').forEach(btn => {
       if (btn.textContent === current.answer) btn.classList.add('correct');
@@ -599,15 +563,10 @@ function renderOrthoTrainer() {
   next();
 }
 
-// --- ТЕСТ ---
 function renderTest(customPool = null) {
-  if (currentTopic.type === 'stress') {
-    renderStressTest(customPool);
-  } else if (currentTopic.type === 'orthography') {
-    renderOrthoTest();
-  } else {
-    $topicContent.innerHTML = '<div class="rule-text">Тест для этой темы скоро появится.</div>';
-  }
+  if (currentTopic.type === 'stress') renderStressTest(customPool);
+  else if (currentTopic.type === 'orthography') renderOrthoTest();
+  else $topicContent.innerHTML = '<div class="rule-text">Тест для этой темы скоро появится.</div>';
 }
 
 function renderStressTest(customPool = null) {
@@ -690,9 +649,7 @@ function renderStressTest(customPool = null) {
   function updateLiveStats() {
     if (testQuestions.length === 0) return;
     const total = testQuestions.length;
-    const acc = (correctCount + wrongCount) === 0
-      ? 0
-      : Math.round(100 * correctCount / (correctCount + wrongCount));
+    const acc = (correctCount + wrongCount) === 0 ? 0 : Math.round(100 * correctCount / (correctCount + wrongCount));
     liveStats.innerHTML = `
       <span>Вопрос ${Math.min(qIndex + 1, total)} из ${total}</span>
       <span><span class="ls-ok">✅ ${correctCount}</span> · <span class="ls-bad">❌ ${wrongCount}</span> · 🎯 ${acc}%</span>
@@ -703,28 +660,22 @@ function renderStressTest(customPool = null) {
     const countVal = countSel.value;
     const sourceVal = sourceSel.value;
     let pool = [...basePool];
-
     if (sourceVal === 'wrong') pool = pool.filter(w => progress.wrong[w.word]);
     else if (sourceVal === 'fresh') pool = pool.filter(w => !progress.correct[w.word]);
-
     pool.sort(() => Math.random() - 0.5);
     if (countVal !== 'all') pool = pool.slice(0, parseInt(countVal, 10));
-
     if (pool.length === 0) { alert('Нет подходящих слов.'); return; }
-
     testQuestions = pool;
     qIndex = 0;
     correctCount = 0;
     wrongCount = 0;
     sessionWrongWords = [];
-
     setupEl.classList.add('hidden');
     resultEl.classList.add('hidden');
     resultActions.classList.add('hidden');
     resultActions.innerHTML = '';
     liveStats.classList.remove('hidden');
     wordArea.style.display = 'flex';
-
     updateLiveStats();
     showQuestion();
   }
@@ -739,7 +690,6 @@ function renderStressTest(customPool = null) {
     lettersEl.innerHTML = '';
     lettersEl.className = 'letters';
     clarifyEl.textContent = '';
-
     const q = testQuestions[qIndex];
     wordEl.textContent = q.word;
     clarifyEl.textContent = q.clarify || '';
@@ -747,7 +697,6 @@ function renderStressTest(customPool = null) {
     if (len > 12) lettersEl.classList.add('xs');
     else if (len > 9) lettersEl.classList.add('sm');
     else if (len > 7) lettersEl.classList.add('md');
-
     q.word.split('').forEach((ch, i) => {
       const el = document.createElement('span');
       el.className = 'letter';
@@ -759,7 +708,6 @@ function renderStressTest(customPool = null) {
       } else el.classList.add('consonant');
       lettersEl.appendChild(el);
     });
-
     updateLiveStats();
   }
 
@@ -771,39 +719,24 @@ function renderStressTest(customPool = null) {
     const isCorrect = idx === correctIdx;
     if (isCorrect) correctCount++;
     else { wrongCount++; sessionWrongWords.push(q); }
-
     progress.total++;
-    if (isCorrect) {
-      progress.correct[q.word] = (progress.correct[q.word] || 0) + 1;
-      delete progress.wrong[q.word];
-    } else {
-      progress.wrong[q.word] = (progress.wrong[q.word] || 0) + 1;
-      delete progress.correct[q.word];
-    }
+    if (isCorrect) { progress.correct[q.word] = (progress.correct[q.word] || 0) + 1; delete progress.wrong[q.word]; }
+    else { progress.wrong[q.word] = (progress.wrong[q.word] || 0) + 1; delete progress.correct[q.word]; }
     saveProgress();
-
     lettersEl.querySelectorAll('.letter.vowel').forEach(el => {
       const i = parseInt(el.dataset.idx, 10);
       el.classList.add('disabled');
       if (i === correctIdx) el.classList.add('correct');
       if (i === idx && !isCorrect) el.classList.add('wrong');
     });
-
     const correctWord = q.word.slice(0, correctIdx) + q.word[correctIdx].toUpperCase() + q.word.slice(correctIdx + 1);
-    if (isCorrect) {
-      feedback.textContent = '✅ Верно!';
-      feedback.className = 'feedback correct';
-    } else {
-      feedback.textContent = `❌ Правильно: ${correctWord}`;
-      feedback.className = 'feedback wrong';
-    }
-
+    if (isCorrect) { feedback.textContent = '✅ Верно!'; feedback.className = 'feedback correct'; }
+    else { feedback.textContent = `❌ Правильно: ${correctWord}`; feedback.className = 'feedback wrong'; }
     const r = q.rule || '';
     const ex = q.explain || '';
     if (ex) { rule.textContent = '💡 ' + ex; rule.className = 'rule'; }
     else if (r === 'исключение' || !r) { rule.textContent = 'Исключение — запомните'; rule.className = 'rule exception'; }
     else { rule.textContent = 'Правило: ' + r; rule.className = 'rule'; }
-
     updateLiveStats();
     nextBtn.textContent = (qIndex + 1 >= testQuestions.length) ? 'Показать результат' : 'Дальше →';
     nextBtn.style.display = 'block';
@@ -815,15 +748,12 @@ function renderStressTest(customPool = null) {
     nextBtn.style.display = 'none';
     feedback.textContent = '';
     rule.textContent = '';
-
     const total = testQuestions.length;
     const acc = total === 0 ? 0 : Math.round(100 * correctCount / total);
-
     liveStats.innerHTML = `
       <span>Завершено</span>
       <span><span class="ls-ok">✅ ${correctCount}</span> · <span class="ls-bad">❌ ${wrongCount}</span> · 🎯 ${acc}%</span>
     `;
-
     resultEl.classList.remove('hidden');
     resultEl.innerHTML = `
       <div>Тест завершён</div>
@@ -831,10 +761,8 @@ function renderStressTest(customPool = null) {
         Правильных: ${correctCount} из ${total} (${acc}%)
       </div>
     `;
-
     resultActions.classList.remove('hidden');
     resultActions.innerHTML = '';
-
     const retryBtn = document.createElement('button');
     retryBtn.className = 'btn-primary';
     retryBtn.textContent = 'Пройти ещё раз';
@@ -846,7 +774,6 @@ function renderStressTest(customPool = null) {
       startTest();
     };
     resultActions.appendChild(retryBtn);
-
     if (sessionWrongWords.length > 0) {
       const wrongBtn = document.createElement('button');
       wrongBtn.className = 'btn-warn';
@@ -866,7 +793,6 @@ function renderStressTest(customPool = null) {
       };
       resultActions.appendChild(wrongBtn);
     }
-
     const settingsBtn = document.createElement('button');
     settingsBtn.className = 'btn-secondary';
     settingsBtn.textContent = 'Изменить настройки';
@@ -884,17 +810,12 @@ function renderStressTest(customPool = null) {
     if (qIndex + 1 >= testQuestions.length) finishTest();
     else { qIndex++; showQuestion(); }
   });
-
   startBtn.addEventListener('click', startTest);
 }
 
 function renderOrthoTest() {
   const tasks = currentTopic.tasks || [];
-  if (tasks.length === 0) {
-    $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>';
-    return;
-  }
-
+  if (tasks.length === 0) { $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>'; return; }
   let testQuestions = [];
   let qIndex = 0;
   let correctCount = 0;
