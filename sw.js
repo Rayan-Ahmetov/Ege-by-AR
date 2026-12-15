@@ -1,4 +1,4 @@
-const CACHE = 'ege-trainer-v2';
+const CACHE = 'ege-trainer-v3';
 const FILES = [
   './', './index.html', './style.css', './app.js',
   './words.json', './topics.json', './manifest.json', './icon.svg'

@@ -7,8 +7,13 @@ let progress = { correct: {}, wrong: {}, total: 0 };
 let currentSubject = null;
 let currentTopic = null;
 let currentTab = 'rule';
+let trainerInfinite = false;
 
-// --- элементы ---
+// состояние бесконечного режима (сохраняется при переключении вкладок)
+let trainerRemaining = null;
+let trainerSessionWrong = {};
+let trainerPoolKey = '';
+
 const $home = document.getElementById('homeScreen');
 const $topic = document.getElementById('topicScreen');
 const $subjects = document.getElementById('subjectsList');
@@ -30,7 +35,24 @@ function saveProgress() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
 }
 
+function injectStyles() {
+  if (document.getElementById('trainer-extra-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'trainer-extra-styles';
+  style.textContent = `
+    .trainer-controls { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+    .trainer-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+    .trainer-controls input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+    .reset-btn { margin-left: auto; background: var(--card); border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .hint-btn-trainer { width: 100%; margin-top: 8px; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--card); color: var(--accent); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .hint-text-trainer { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--text); margin-top: 8px; }
+    .all-done { text-align: center; font-size: 16px; font-weight: 700; color: var(--ok); margin: 16px 0; }
+  `;
+  document.head.appendChild(style);
+}
+
 async function init() {
+  injectStyles();
   if ('serviceWorker' in navigator) {
     try { await navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
@@ -66,7 +88,6 @@ function renderHome() {
       </div>
     `;
     card.addEventListener('click', () => {
-      // если одна тема — открываем сразу, иначе показываем список
       if (subj.topics.length === 1) openTopic(subj, subj.topics[0]);
       else showSubjectTopics(subj);
     });
@@ -111,7 +132,6 @@ function bindHome() {
 }
 
 function showSubjectTopics(subj) {
-  // временно показываем список тем в searchResults
   $subjects.classList.add('hidden');
   $searchResults.classList.remove('hidden');
   $searchResults.innerHTML = '';
@@ -172,7 +192,6 @@ function renderRule() {
 
 // --- ТРЕНАЖЁР УДАРЕНИЙ ---
 function renderTrainer() {
-  // фильтры
   const filters = document.createElement('div');
   filters.className = 'filters';
   const posSel = document.createElement('select');
@@ -182,6 +201,34 @@ function renderTrainer() {
   filters.appendChild(posSel);
   filters.appendChild(catSel);
   $topicContent.appendChild(filters);
+
+  const controls = document.createElement('div');
+  controls.className = 'trainer-controls';
+  const infLabel = document.createElement('label');
+  const infCheck = document.createElement('input');
+  infCheck.type = 'checkbox';
+  infCheck.checked = trainerInfinite;
+  infLabel.appendChild(infCheck);
+  infLabel.appendChild(document.createTextNode('Бесконечный режим'));
+  controls.appendChild(infLabel);
+
+  const resetBtn = document.createElement('button');
+  resetBtn.className = 'reset-btn';
+  resetBtn.textContent = 'Сбросить прогресс';
+  resetBtn.onclick = () => {
+    if (confirm('Сбросить прогресс по всем словам?')) {
+      progress.correct = {};
+      progress.wrong = {};
+      progress.total = 0;
+      saveProgress();
+      trainerRemaining = null;
+      trainerSessionWrong = {};
+      trainerPoolKey = '';
+      resetTrainer();
+    }
+  };
+  controls.appendChild(resetBtn);
+  $topicContent.appendChild(controls);
 
   const wordArea = document.createElement('div');
   wordArea.className = 'word-area';
@@ -203,10 +250,24 @@ function renderTrainer() {
   $topicContent.appendChild(feedback);
   $topicContent.appendChild(rule);
 
+  const hintBtn = document.createElement('button');
+  hintBtn.className = 'hint-btn-trainer';
+  hintBtn.textContent = '💡 Подсказка';
+  $topicContent.appendChild(hintBtn);
+
+  const hintText = document.createElement('div');
+  hintText.className = 'hint-text-trainer hidden';
+  $topicContent.appendChild(hintText);
+
   const nextBtn = document.createElement('button');
   nextBtn.className = 'next-btn';
   nextBtn.textContent = 'Дальше →';
   $topicContent.appendChild(nextBtn);
+
+  const allDone = document.createElement('div');
+  allDone.className = 'all-done hidden';
+  allDone.textContent = 'Все слова пройдены! 🎉';
+  $topicContent.appendChild(allDone);
 
   let current = null;
   let answered = false;
@@ -219,8 +280,25 @@ function renderTrainer() {
     return list;
   }
 
-  function pick(list) {
-    const weights = list.map(w => 1 + (progress.wrong[w.word] || 0) * 3);
+  function updatePoolKey() {
+    return `${posSel.value}|${catSel.value}|${trainerInfinite}`;
+  }
+
+  function resetTrainer() {
+    const pool = getPool();
+    if (trainerInfinite) {
+      trainerRemaining = [...pool];
+      trainerSessionWrong = {};
+    } else {
+      trainerRemaining = null;
+      trainerSessionWrong = {};
+    }
+    trainerPoolKey = updatePoolKey();
+    next();
+  }
+
+  function pickFrom(list) {
+    const weights = list.map(w => 1 + (progress.wrong[w.word] || 0) * 2 + (trainerSessionWrong[w.word] || 0) * 3);
     const total = weights.reduce((a, b) => a + b, 0);
     let r = Math.random() * total;
     for (let i = 0; i < list.length; i++) {
@@ -236,23 +314,54 @@ function renderTrainer() {
     feedback.className = 'feedback';
     rule.textContent = '';
     rule.className = 'rule';
+    hintText.classList.add('hidden');
+    hintText.textContent = '';
+    hintBtn.style.display = 'block';
     lettersEl.innerHTML = '';
     lettersEl.className = 'letters';
     clarifyEl.textContent = '';
-    const list = getPool();
-    if (list.length === 0) {
-      wordEl.textContent = 'Нет слов в этом фильтре';
-      wordEl.className = 'word empty';
-      current = null;
-      return;
+    allDone.classList.add('hidden');
+    wordArea.style.display = 'flex';
+
+    const key = updatePoolKey();
+    if (key !== trainerPoolKey) {
+      trainerPoolKey = key;
+      trainerRemaining = null;
+      trainerSessionWrong = {};
     }
-    current = pick(list);
+
+    if (trainerInfinite) {
+      if (trainerRemaining === null) {
+        trainerRemaining = [...getPool()];
+      }
+      if (trainerRemaining.length === 0) {
+        wordEl.textContent = 'Все слова пройдены! 🎉';
+        wordEl.className = 'word empty';
+        lettersEl.innerHTML = '';
+        hintBtn.style.display = 'none';
+        allDone.classList.remove('hidden');
+        current = null;
+        return;
+      }
+      current = pickFrom(trainerRemaining);
+    } else {
+      const pool = getPool();
+      if (pool.length === 0) {
+        wordEl.textContent = 'Нет слов в этом фильтре';
+        wordEl.className = 'word empty';
+        current = null;
+        return;
+      }
+      current = pickFrom(pool);
+    }
+
     wordEl.textContent = current.word;
     clarifyEl.textContent = current.clarify || '';
     const len = current.word.length;
     if (len > 12) lettersEl.classList.add('xs');
     else if (len > 9) lettersEl.classList.add('sm');
     else if (len > 7) lettersEl.classList.add('md');
+
     current.word.split('').forEach((ch, i) => {
       const el = document.createElement('span');
       el.className = 'letter';
@@ -264,6 +373,13 @@ function renderTrainer() {
       } else el.classList.add('consonant');
       lettersEl.appendChild(el);
     });
+
+    hintBtn.onclick = () => {
+      const ex = current.explain || current.rule || 'Исключение — запомните';
+      hintText.textContent = '💡 ' + ex;
+      hintText.classList.remove('hidden');
+      hintBtn.style.display = 'none';
+    };
   }
 
   function check(idx) {
@@ -272,6 +388,7 @@ function renderTrainer() {
     const correctIdx = current.stress_idx;
     const isCorrect = idx === correctIdx;
     const word = current.word;
+
     progress.total++;
     if (isCorrect) {
       progress.correct[word] = (progress.correct[word] || 0) + 1;
@@ -281,13 +398,23 @@ function renderTrainer() {
       delete progress.correct[word];
     }
     saveProgress();
+
+    if (trainerInfinite) {
+      if (isCorrect) {
+        trainerRemaining = trainerRemaining.filter(w => w.word !== word);
+      } else {
+        trainerSessionWrong[word] = (trainerSessionWrong[word] || 0) + 1;
+      }
+    }
+
     lettersEl.querySelectorAll('.letter.vowel').forEach(el => {
       const i = parseInt(el.dataset.idx, 10);
       el.classList.add('disabled');
       if (i === correctIdx) el.classList.add('correct');
       if (i === idx && !isCorrect) el.classList.add('wrong');
     });
-    const correctWord = current.word.slice(0, correctIdx) + current.word[correctIdx].toUpperCase() + current.word.slice(correctIdx + 1);
+
+    const correctWord = word.slice(0, correctIdx) + word[correctIdx].toUpperCase() + word.slice(correctIdx + 1);
     if (isCorrect) {
       feedback.textContent = '✅ Верно!';
       feedback.className = 'feedback correct';
@@ -295,26 +422,36 @@ function renderTrainer() {
       feedback.textContent = `❌ Правильно: ${correctWord}`;
       feedback.className = 'feedback wrong';
     }
+
     const r = current.rule || '';
     const ex = current.explain || '';
     if (ex) { rule.textContent = '💡 ' + ex; rule.className = 'rule'; }
     else if (r === 'исключение' || !r) { rule.textContent = 'Исключение — запомните'; rule.className = 'rule exception'; }
     else { rule.textContent = 'Правило: ' + r; rule.className = 'rule'; }
+
+    hintBtn.style.display = 'none';
   }
 
   nextBtn.addEventListener('click', next);
-  posSel.addEventListener('change', next);
-  catSel.addEventListener('change', next);
-  next();
+  posSel.addEventListener('change', () => { trainerRemaining = null; trainerSessionWrong = {}; trainerPoolKey = ''; next(); });
+  catSel.addEventListener('change', () => { trainerRemaining = null; trainerSessionWrong = {}; trainerPoolKey = ''; next(); });
+  infCheck.addEventListener('change', () => {
+    trainerInfinite = infCheck.checked;
+    trainerRemaining = null;
+    trainerSessionWrong = {};
+    trainerPoolKey = '';
+    next();
+  });
+
+  resetTrainer();
 }
 
-// --- ТЕСТ ---
+// --- ТЕСТ (без подсказок) ---
 function renderTest() {
   let questions = [];
   let qIndex = 0;
   let correctCount = 0;
   let answered = false;
-  let hintShown = false;
 
   const progressEl = document.createElement('div');
   progressEl.className = 'test-progress';
@@ -340,15 +477,6 @@ function renderTest() {
   $topicContent.appendChild(feedback);
   $topicContent.appendChild(rule);
 
-  const hintBtn = document.createElement('button');
-  hintBtn.className = 'hint-btn';
-  hintBtn.textContent = '💡 Подсказка';
-  $topicContent.appendChild(hintBtn);
-
-  const hintText = document.createElement('div');
-  hintText.className = 'hint-text hidden';
-  $topicContent.appendChild(hintText);
-
   const nextBtn = document.createElement('button');
   nextBtn.className = 'next-btn';
   nextBtn.textContent = 'Дальше →';
@@ -368,13 +496,10 @@ function renderTest() {
 
   function nextQuestion() {
     answered = false;
-    hintShown = false;
     feedback.textContent = '';
     feedback.className = 'feedback';
     rule.textContent = '';
     rule.className = 'rule';
-    hintText.classList.add('hidden');
-    hintBtn.style.display = 'block';
     nextBtn.style.display = 'none';
     lettersEl.innerHTML = '';
     lettersEl.className = 'letters';
@@ -403,14 +528,6 @@ function renderTest() {
       } else el.classList.add('consonant');
       lettersEl.appendChild(el);
     });
-    hintBtn.onclick = () => {
-      if (hintShown) return;
-      hintShown = true;
-      const ex = q.explain || q.rule || 'Исключение — запомните';
-      hintText.textContent = ex;
-      hintText.classList.remove('hidden');
-      hintBtn.style.display = 'none';
-    };
   }
 
   function checkAnswer(idx) {
@@ -437,6 +554,7 @@ function renderTest() {
       if (i === correctIdx) el.classList.add('correct');
       if (i === idx && !isCorrect) el.classList.add('wrong');
     });
+
     const correctWord = q.word.slice(0, correctIdx) + q.word[correctIdx].toUpperCase() + q.word.slice(correctIdx + 1);
     if (isCorrect) {
       feedback.textContent = '✅ Верно!';
@@ -445,13 +563,13 @@ function renderTest() {
       feedback.textContent = `❌ Правильно: ${correctWord}`;
       feedback.className = 'feedback wrong';
     }
+
     const r = q.rule || '';
     const ex = q.explain || '';
     if (ex) { rule.textContent = '💡 ' + ex; rule.className = 'rule'; }
     else if (r === 'исключение' || !r) { rule.textContent = 'Исключение — запомните'; rule.className = 'rule exception'; }
     else { rule.textContent = 'Правило: ' + r; rule.className = 'rule'; }
 
-    hintBtn.style.display = 'none';
     nextBtn.style.display = 'block';
   }
 
@@ -465,7 +583,6 @@ function renderTest() {
     wordArea.style.display = 'none';
     feedback.textContent = '';
     rule.textContent = '';
-    hintBtn.style.display = 'none';
     nextBtn.style.display = 'none';
     resultEl.classList.remove('hidden');
     resultEl.textContent = `Тест завершён: ${correctCount} из ${questions.length} правильных.`;
