@@ -8,8 +8,6 @@ let currentSubject = null;
 let currentTopic = null;
 let currentTab = 'rule';
 let trainerInfinite = false;
-
-// состояние бесконечного режима (сохраняется при переключении вкладок)
 let trainerRemaining = null;
 let trainerSessionWrong = {};
 let trainerPoolKey = '';
@@ -23,6 +21,8 @@ const $back = document.getElementById('backBtn');
 const $topicTitle = document.getElementById('topicTitle');
 const $topicContent = document.getElementById('topicContent');
 const $ttabs = document.querySelectorAll('.ttab');
+const $gradeFilter = document.getElementById('gradeFilter');
+const $examFilter = document.getElementById('examFilter');
 
 function loadProgress() {
   try {
@@ -40,6 +40,8 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = 'trainer-extra-styles';
   style.textContent = `
+    .filters-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .filters-bar select { flex: 1; padding: 10px 26px 10px 10px; border: 1px solid #cdd5e0; border-radius: 10px; background: var(--card); color: var(--text); font-size: 13px; font-family: inherit; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23666' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
     .trainer-controls { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
     .trainer-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
     .trainer-controls input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -47,7 +49,6 @@ function injectStyles() {
     .hint-btn-trainer { width: 100%; margin-top: 8px; padding: 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--card); color: var(--accent); font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .hint-text-trainer { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--text); margin-top: 8px; }
     .all-done { text-align: center; font-size: 16px; font-weight: 700; color: var(--ok); margin: 16px 0; }
-
     .test-setup { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 12px; }
     .test-setup h3 { font-size: 16px; margin-bottom: 2px; }
     .test-setup label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
@@ -61,6 +62,11 @@ function injectStyles() {
     .btn-primary { background: linear-gradient(135deg, #3a6fb0, #5b8fd6); color: white; box-shadow: 0 5px 14px rgba(58,111,176,0.35); }
     .btn-secondary { background: var(--card); color: var(--accent); border: 2px solid var(--accent) !important; }
     .btn-warn { background: var(--card); color: var(--bad); border: 2px solid var(--bad) !important; }
+    .ortho-prompt { font-size: 26px; font-weight: 800; text-align: center; margin: 10px 0; }
+    .ortho-options { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 12px 0; }
+    .ortho-option { padding: 14px 22px; font-size: 20px; font-weight: 700; border: 2px solid var(--accent); border-radius: 14px; background: var(--card); color: var(--accent); cursor: pointer; font-family: inherit; }
+    .ortho-option.correct { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+    .ortho-option.wrong { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
   `;
   document.head.appendChild(style);
 }
@@ -88,22 +94,31 @@ async function init() {
   bindHome();
 }
 
-// --- ГЛАВНЫЙ ЭКРАН ---
+function topicMatchesFilters(topic) {
+  const grade = $gradeFilter.value;
+  const exam = $examFilter.value;
+  if (grade !== 'all' && topic.grade !== grade) return false;
+  if (exam !== 'all' && topic.exam !== exam) return false;
+  return true;
+}
+
 function renderHome() {
   $subjects.innerHTML = '';
   TOPICS.forEach(subj => {
+    const filteredTopics = subj.topics.filter(topicMatchesFilters);
+    if (filteredTopics.length === 0) return;
     const card = document.createElement('div');
     card.className = 'subject-card';
     card.innerHTML = `
       <div class="subject-icon">${subj.icon || '📚'}</div>
       <div>
         <div class="subject-name">${subj.name}</div>
-        <div class="subject-topics">Тем: ${subj.topics.length}</div>
+        <div class="subject-topics">Тем: ${filteredTopics.length}</div>
       </div>
     `;
     card.addEventListener('click', () => {
-      if (subj.topics.length === 1) openTopic(subj, subj.topics[0]);
-      else showSubjectTopics(subj);
+      if (filteredTopics.length === 1) openTopic(subj, filteredTopics[0]);
+      else showSubjectTopics(subj, filteredTopics);
     });
     $subjects.appendChild(card);
   });
@@ -122,6 +137,7 @@ function bindHome() {
     const results = [];
     TOPICS.forEach(subj => {
       subj.topics.forEach(topic => {
+        if (!topicMatchesFilters(topic)) return;
         if (topic.name.toLowerCase().includes(q) || subj.name.toLowerCase().includes(q)) {
           results.push({ subj, topic });
         }
@@ -137,31 +153,33 @@ function bindHome() {
       item.className = 'search-item';
       item.innerHTML = `
         <div class="t-name">${topic.name}</div>
-        <div class="t-sub">${subj.name} · ${topic.exam || ''}</div>
+        <div class="t-sub">${subj.name} · ${topic.exam || ''} · ${topic.grade ? topic.grade + ' класс' : ''}</div>
       `;
       item.addEventListener('click', () => openTopic(subj, topic));
       $searchResults.appendChild(item);
     });
   });
+
+  $gradeFilter.addEventListener('change', () => { renderHome(); $search.value = ''; $subjects.classList.remove('hidden'); $searchResults.classList.add('hidden'); });
+  $examFilter.addEventListener('change', () => { renderHome(); $search.value = ''; $subjects.classList.remove('hidden'); $searchResults.classList.add('hidden'); });
 }
 
-function showSubjectTopics(subj) {
+function showSubjectTopics(subj, topics) {
   $subjects.classList.add('hidden');
   $searchResults.classList.remove('hidden');
   $searchResults.innerHTML = '';
-  subj.topics.forEach(topic => {
+  topics.forEach(topic => {
     const item = document.createElement('div');
     item.className = 'search-item';
     item.innerHTML = `
       <div class="t-name">${topic.name}</div>
-      <div class="t-sub">${subj.name} · ${topic.exam || ''}</div>
+      <div class="t-sub">${subj.name} · ${topic.exam || ''} · ${topic.grade ? topic.grade + ' класс' : ''}</div>
     `;
     item.addEventListener('click', () => openTopic(subj, topic));
     $searchResults.appendChild(item);
   });
 }
 
-// --- ЭКРАН ТЕМЫ ---
 function openTopic(subj, topic) {
   currentSubject = subj;
   currentTopic = topic;
@@ -204,8 +222,18 @@ function renderRule() {
   $topicContent.appendChild(div);
 }
 
-// --- ТРЕНАЖЁР УДАРЕНИЙ ---
+// --- ТРЕНАЖЁР (универсальный: stress и orthography) ---
 function renderTrainer() {
+  if (currentTopic.type === 'stress') {
+    renderStressTrainer();
+  } else if (currentTopic.type === 'orthography') {
+    renderOrthoTrainer();
+  } else {
+    $topicContent.innerHTML = '<div class="rule-text">Тренажёр для этой темы скоро появится.</div>';
+  }
+}
+
+function renderStressTrainer() {
   const filters = document.createElement('div');
   filters.className = 'filters';
   const posSel = document.createElement('select');
@@ -460,10 +488,95 @@ function renderTrainer() {
   resetTrainer();
 }
 
-// --- ТЕСТ (без подсказок, с непрерывной статистикой и выбором количества) ---
-function renderTest(customPool = null) {
-  const basePool = customPool || WORDS;
+function renderOrthoTrainer() {
+  const tasks = currentTopic.tasks || [];
+  if (tasks.length === 0) {
+    $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>';
+    return;
+  }
 
+  const wordArea = document.createElement('div');
+  wordArea.className = 'word-area';
+  const promptEl = document.createElement('div');
+  promptEl.className = 'ortho-prompt';
+  const optionsEl = document.createElement('div');
+  optionsEl.className = 'ortho-options';
+  wordArea.appendChild(promptEl);
+  wordArea.appendChild(optionsEl);
+  $topicContent.appendChild(wordArea);
+
+  const feedback = document.createElement('div');
+  feedback.className = 'feedback';
+  const rule = document.createElement('div');
+  rule.className = 'rule';
+  $topicContent.appendChild(feedback);
+  $topicContent.appendChild(rule);
+
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'next-btn';
+  nextBtn.textContent = 'Дальше →';
+  $topicContent.appendChild(nextBtn);
+
+  let current = null;
+  let answered = false;
+
+  function pick() {
+    return tasks[Math.floor(Math.random() * tasks.length)];
+  }
+
+  function next() {
+    answered = false;
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    rule.textContent = '';
+    rule.className = 'rule';
+    optionsEl.innerHTML = '';
+    current = pick();
+    promptEl.textContent = current.prompt;
+    current.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'ortho-option';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => check(opt));
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function check(opt) {
+    if (answered) return;
+    answered = true;
+    const isCorrect = opt === current.answer;
+    if (isCorrect) {
+      feedback.textContent = '✅ Верно!';
+      feedback.className = 'feedback correct';
+    } else {
+      feedback.textContent = `❌ Правильно: ${current.answer}`;
+      feedback.className = 'feedback wrong';
+    }
+    rule.textContent = current.note || '';
+    optionsEl.querySelectorAll('.ortho-option').forEach(btn => {
+      if (btn.textContent === current.answer) btn.classList.add('correct');
+      else if (btn.textContent === opt && !isCorrect) btn.classList.add('wrong');
+    });
+  }
+
+  nextBtn.addEventListener('click', next);
+  next();
+}
+
+// --- ТЕСТ (универсальный) ---
+function renderTest(customPool = null) {
+  if (currentTopic.type === 'stress') {
+    renderStressTest(customPool);
+  } else if (currentTopic.type === 'orthography') {
+    renderOrthoTest();
+  } else {
+    $topicContent.innerHTML = '<div class="rule-text">Тест для этой темы скоро появится.</div>';
+  }
+}
+
+function renderStressTest(customPool = null) {
+  const basePool = customPool || WORDS;
   let testQuestions = [];
   let qIndex = 0;
   let correctCount = 0;
@@ -471,7 +584,6 @@ function renderTest(customPool = null) {
   let answered = false;
   let sessionWrongWords = [];
 
-  // Блок настроек
   const setupEl = document.createElement('div');
   setupEl.className = 'test-setup';
   setupEl.innerHTML = `
@@ -491,19 +603,17 @@ function renderTest(customPool = null) {
       <select id="testSourceSel">
         <option value="all">Все слова</option>
         <option value="wrong">Только слова с ошибками</option>
-        <option value="fresh">Только не выученные (без правильных ответов)</option>
+        <option value="fresh">Только не выученные</option>
       </select>
     </label>
     <button class="test-start-btn" id="testStartBtn">Начать тест</button>
   `;
   $topicContent.appendChild(setupEl);
 
-  // Живая статистика
   const liveStats = document.createElement('div');
   liveStats.className = 'test-live-stats hidden';
   $topicContent.appendChild(liveStats);
 
-  // Область слова
   const wordArea = document.createElement('div');
   wordArea.className = 'word-area';
   const wordEl = document.createElement('div');
@@ -560,24 +670,13 @@ function renderTest(customPool = null) {
     const sourceVal = sourceSel.value;
     let pool = [...basePool];
 
-    if (sourceVal === 'wrong') {
-      pool = pool.filter(w => progress.wrong[w.word]);
-    } else if (sourceVal === 'fresh') {
-      pool = pool.filter(w => !progress.correct[w.word]);
-    }
+    if (sourceVal === 'wrong') pool = pool.filter(w => progress.wrong[w.word]);
+    else if (sourceVal === 'fresh') pool = pool.filter(w => !progress.correct[w.word]);
 
-    // перемешиваем
     pool.sort(() => Math.random() - 0.5);
+    if (countVal !== 'all') pool = pool.slice(0, parseInt(countVal, 10));
 
-    if (countVal !== 'all') {
-      const n = parseInt(countVal, 10);
-      pool = pool.slice(0, n);
-    }
-
-    if (pool.length === 0) {
-      alert('Нет подходящих слов для выбранных настроек.');
-      return;
-    }
+    if (pool.length === 0) { alert('Нет подходящих слов.'); return; }
 
     testQuestions = pool;
     qIndex = 0;
@@ -637,10 +736,7 @@ function renderTest(customPool = null) {
     const correctIdx = q.stress_idx;
     const isCorrect = idx === correctIdx;
     if (isCorrect) correctCount++;
-    else {
-      wrongCount++;
-      sessionWrongWords.push(q);
-    }
+    else { wrongCount++; sessionWrongWords.push(q); }
 
     progress.total++;
     if (isCorrect) {
@@ -751,15 +847,118 @@ function renderTest(customPool = null) {
   }
 
   nextBtn.addEventListener('click', () => {
-    if (qIndex + 1 >= testQuestions.length) {
-      finishTest();
-    } else {
-      qIndex++;
-      showQuestion();
-    }
+    if (qIndex + 1 >= testQuestions.length) finishTest();
+    else { qIndex++; showQuestion(); }
   });
 
   startBtn.addEventListener('click', startTest);
+}
+
+function renderOrthoTest() {
+  const tasks = currentTopic.tasks || [];
+  if (tasks.length === 0) {
+    $topicContent.innerHTML = '<div class="rule-text">Для этой темы пока нет заданий.</div>';
+    return;
+  }
+
+  let testQuestions = [];
+  let qIndex = 0;
+  let correctCount = 0;
+  let wrongCount = 0;
+  let answered = false;
+
+  const liveStats = document.createElement('div');
+  liveStats.className = 'test-live-stats';
+  $topicContent.appendChild(liveStats);
+
+  const wordArea = document.createElement('div');
+  wordArea.className = 'word-area';
+  const promptEl = document.createElement('div');
+  promptEl.className = 'ortho-prompt';
+  const optionsEl = document.createElement('div');
+  optionsEl.className = 'ortho-options';
+  wordArea.appendChild(promptEl);
+  wordArea.appendChild(optionsEl);
+  $topicContent.appendChild(wordArea);
+
+  const feedback = document.createElement('div');
+  feedback.className = 'feedback';
+  const rule = document.createElement('div');
+  rule.className = 'rule';
+  $topicContent.appendChild(feedback);
+  $topicContent.appendChild(rule);
+
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'next-btn';
+  nextBtn.textContent = 'Дальше →';
+  nextBtn.style.display = 'none';
+  $topicContent.appendChild(nextBtn);
+
+  function updateStats() {
+    liveStats.innerHTML = `<span>Вопрос ${qIndex + 1} из ${testQuestions.length}</span><span><span class="ls-ok">✅ ${correctCount}</span> · <span class="ls-bad">❌ ${wrongCount}</span></span>`;
+  }
+
+  function start() {
+    testQuestions = [...tasks].sort(() => Math.random() - 0.5);
+    qIndex = 0;
+    correctCount = 0;
+    wrongCount = 0;
+    answered = false;
+    nextQuestion();
+  }
+
+  function nextQuestion() {
+    answered = false;
+    feedback.textContent = '';
+    rule.textContent = '';
+    optionsEl.innerHTML = '';
+    nextBtn.style.display = 'none';
+    if (qIndex >= testQuestions.length) { finish(); return; }
+    const q = testQuestions[qIndex];
+    promptEl.textContent = q.prompt;
+    q.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'ortho-option';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => check(opt));
+      optionsEl.appendChild(btn);
+    });
+    updateStats();
+  }
+
+  function check(opt) {
+    if (answered) return;
+    answered = true;
+    const q = testQuestions[qIndex];
+    const isCorrect = opt === q.answer;
+    if (isCorrect) correctCount++;
+    else wrongCount++;
+    if (isCorrect) { feedback.textContent = '✅ Верно!'; feedback.className = 'feedback correct'; }
+    else { feedback.textContent = `❌ Правильно: ${q.answer}`; feedback.className = 'feedback wrong'; }
+    rule.textContent = q.note || '';
+    optionsEl.querySelectorAll('.ortho-option').forEach(btn => {
+      if (btn.textContent === q.answer) btn.classList.add('correct');
+      else if (btn.textContent === opt && !isCorrect) btn.classList.add('wrong');
+    });
+    updateStats();
+    nextBtn.style.display = 'block';
+  }
+
+  function finish() {
+    promptEl.textContent = '';
+    optionsEl.innerHTML = '';
+    feedback.textContent = '';
+    rule.textContent = '';
+    liveStats.innerHTML = `<span>Тест завершён</span><span><span class="ls-ok">✅ ${correctCount}</span> · <span class="ls-bad">❌ ${wrongCount}</span></span>`;
+    const restart = document.createElement('button');
+    restart.className = 'next-btn';
+    restart.textContent = 'Пройти ещё раз';
+    restart.onclick = () => { restart.remove(); start(); };
+    $topicContent.appendChild(restart);
+  }
+
+  nextBtn.addEventListener('click', () => { qIndex++; nextQuestion(); });
+  start();
 }
 
 init();

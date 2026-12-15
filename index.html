@@ -6,14 +6,13 @@
 <meta name="theme-color" content="#3a6fb0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ЕГЭ: Тренажёр</title>
+<title>Тренажёр ЕГЭ</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- ГЛАВНЫЙ ЭКРАН -->
 <div id="homeScreen" class="screen active">
   <header>
     <div class="home-title">Тренажёр ЕГЭ</div>
@@ -22,12 +21,28 @@
     </div>
   </header>
   <main class="home-main">
+    <div class="filters-bar">
+      <select id="gradeFilter">
+        <option value="all">Все классы</option>
+        <option value="1">1 класс</option>
+        <option value="2">2 класс</option>
+        <option value="3">3 класс</option>
+        <option value="4">4 класс</option>
+        <option value="5-9">5–9 классы</option>
+        <option value="10-11">10–11 классы</option>
+      </select>
+      <select id="examFilter">
+        <option value="all">Все экзамены</option>
+        <option value="базовый">Базовый курс</option>
+        <option value="ОГЭ">ОГЭ</option>
+        <option value="ЕГЭ">ЕГЭ</option>
+      </select>
+    </div>
     <div id="subjectsList" class="subjects"></div>
     <div id="searchResults" class="search-results hidden"></div>
   </main>
 </div>
 
-<!-- ЭКРАН ТЕМЫ -->
 <div id="topicScreen" class="screen">
   <header class="topic-header">
     <button id="backBtn" class="back-btn">← Назад</button>
