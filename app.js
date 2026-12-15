@@ -34,7 +34,7 @@ function updateStats() {
   const w = Object.keys(progress.wrong).length;
   const t = progress.total;
   const acc = t === 0 ? 0 : Math.round(100 * c / t);
-  $stats.textContent = `✓ правильных: ${c}   ✗ с ошибками: ${w}   точность: ${acc}%`;
+  $stats.textContent = `✓ ${c}   ✗ ${w}   точность ${acc}%`;
 }
 
 function pool() {
@@ -140,8 +140,12 @@ function onLetterClick(idx) {
     $feedback.className = 'feedback wrong';
   }
 
-  const rule = current.rule || 'исключение';
-  if (rule === 'исключение') {
+  const rule = current.rule || '';
+  const explain = current.explain || '';
+  if (explain) {
+    $rule.textContent = '💡 ' + explain;
+    $rule.className = 'rule';
+  } else if (rule === 'исключение' || !rule) {
     $rule.textContent = 'Исключение — запомните';
     $rule.className = 'rule exception';
   } else {
@@ -166,21 +170,18 @@ function bindEvents() {
   $pos.addEventListener('change', () => { state.pos = $pos.value; nextTask(); });
   $cat.addEventListener('change', () => { state.cat = $cat.value; nextTask(); });
   $next.addEventListener('click', nextTask);
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextTask(); }
-  });
 }
 
 async function init() {
   if ('serviceWorker' in navigator) {
-    try { await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn(e); }
+    try { await navigator.serviceWorker.register('sw.js'); } catch (e) {}
   }
   try {
     const res = await fetch('words.json');
     const json = await res.json();
     WORDS = json.words;
   } catch (e) {
-    $word.textContent = 'Не удалось загрузить слова. Откройте через хостинг.';
+    $word.textContent = 'Не удалось загрузить слова.';
     $word.className = 'word empty';
     return;
   }
