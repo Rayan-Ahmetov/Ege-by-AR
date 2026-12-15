@@ -1,6 +1,8 @@
 {
+  "id": "/Ege-by-AR/",
   "name": "ЕГЭ: Ударения",
   "short_name": "Ударения",
+  "description": "Тренажёр для подготовки к заданию 4 ЕГЭ по русскому языку: ударения и орфоэпия.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,6 +11,26 @@
   "theme_color": "#4a7ab8",
   "lang": "ru",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot-1.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Экран тренажёра"
+    }
   ]
 }
