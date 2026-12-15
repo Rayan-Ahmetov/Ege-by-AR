@@ -1,7 +1,7 @@
-const CACHE = 'ege-udareniya-v1';
+const CACHE = 'ege-trainer-v2';
 const FILES = [
   './', './index.html', './style.css', './app.js',
-  './words.json', './manifest.json', './icon.svg'
+  './words.json', './topics.json', './manifest.json', './icon.svg'
 ];
 
 self.addEventListener('install', e => {

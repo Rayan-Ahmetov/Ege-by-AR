@@ -6,45 +6,40 @@
 <meta name="theme-color" content="#3a6fb0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>ЕГЭ: Ударения</title>
+<title>ЕГЭ: Тренажёр</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-  <div class="tabs">
-    <button class="tab active" data-mode="all">Все</button>
-    <button class="tab" data-mode="correct">Верные</button>
-    <button class="tab" data-mode="wrong">Ошибки</button>
+<!-- ГЛАВНЫЙ ЭКРАН -->
+<div id="homeScreen" class="screen active">
+  <header>
+    <div class="home-title">Тренажёр ЕГЭ</div>
+    <div class="search-wrap">
+      <input id="searchInput" type="search" placeholder="Поиск по темам…" autocomplete="off">
+    </div>
+  </header>
+  <main class="home-main">
+    <div id="subjectsList" class="subjects"></div>
+    <div id="searchResults" class="search-results hidden"></div>
+  </main>
+</div>
+
+<!-- ЭКРАН ТЕМЫ -->
+<div id="topicScreen" class="screen">
+  <header class="topic-header">
+    <button id="backBtn" class="back-btn">← Назад</button>
+    <div id="topicTitle" class="topic-title"></div>
+  </header>
+  <div class="topic-tabs">
+    <button class="ttab active" data-tab="rule">Правило</button>
+    <button class="ttab" data-tab="trainer">Тренажёр</button>
+    <button class="ttab" data-tab="test">Тест</button>
   </div>
-  <div class="stats" id="stats"></div>
-</header>
-
-<main>
-  <div class="filters">
-    <select id="posFilter"><option>Все</option></select>
-    <select id="catFilter">
-      <option>Все</option>
-      <option>Исключения</option>
-      <option>С правилом</option>
-    </select>
-  </div>
-
-  <div class="word-area">
-    <div class="word" id="word"></div>
-    <div class="clarify" id="clarify"></div>
-    <div class="letters" id="letters"></div>
-  </div>
-
-  <div class="feedback" id="feedback"></div>
-  <div class="rule" id="rule"></div>
-</main>
-
-<footer>
-  <button class="next" id="nextBtn">Дальше →</button>
-</footer>
+  <main id="topicContent" class="topic-content"></main>
+</div>
 
 <script src="app.js"></script>
 </body>
