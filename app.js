@@ -11,6 +11,8 @@ let trainerInfinite = false;
 let trainerRemaining = null;
 let trainerSessionWrong = {};
 let trainerPoolKey = '';
+let currentGrade = 'all';
+let currentExam = 'all';
 
 const $home = document.getElementById('homeScreen');
 const $topic = document.getElementById('topicScreen');
@@ -21,8 +23,8 @@ const $back = document.getElementById('backBtn');
 const $topicTitle = document.getElementById('topicTitle');
 const $topicContent = document.getElementById('topicContent');
 const $ttabs = document.querySelectorAll('.ttab');
-const $gradeFilter = document.getElementById('gradeFilter');
-const $examFilter = document.getElementById('examFilter');
+const $gradeChips = document.getElementById('gradeChips');
+const $examChips = document.getElementById('examChips');
 
 function loadProgress() {
   try {
@@ -40,8 +42,9 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = 'trainer-extra-styles';
   style.textContent = `
-    .filters-bar { display: flex; gap: 6px; margin-bottom: 12px; }
-    .filters-bar select { flex: 1; padding: 10px 26px 10px 10px; border: 1px solid #cdd5e0; border-radius: 10px; background: var(--card); color: var(--text); font-size: 13px; font-family: inherit; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23666' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; -webkit-overflow-scrolling: touch; }
+    .chip { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit; }
+    .chip.active { background: var(--accent); color: white; }
     .trainer-controls { display: flex; align-items: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
     .trainer-controls label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
     .trainer-controls input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -92,13 +95,12 @@ async function init() {
   }
   renderHome();
   bindHome();
+  bindChips();
 }
 
 function topicMatchesFilters(topic) {
-  const grade = $gradeFilter.value;
-  const exam = $examFilter.value;
-  if (grade !== 'all' && topic.grade !== grade) return false;
-  if (exam !== 'all' && topic.exam !== exam) return false;
+  if (currentGrade !== 'all' && topic.grade !== currentGrade) return false;
+  if (currentExam !== 'all' && topic.exam !== currentExam) return false;
   return true;
 }
 
@@ -121,6 +123,23 @@ function renderHome() {
       else showSubjectTopics(subj, filteredTopics);
     });
     $subjects.appendChild(card);
+  });
+}
+
+function bindChips() {
+  $gradeChips.addEventListener('click', e => {
+    if (!e.target.classList.contains('chip')) return;
+    $gradeChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    e.target.classList.add('active');
+    currentGrade = e.target.dataset.grade;
+    renderHome();
+  });
+  $examChips.addEventListener('click', e => {
+    if (!e.target.classList.contains('chip')) return;
+    $examChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    e.target.classList.add('active');
+    currentExam = e.target.dataset.exam;
+    renderHome();
   });
 }
 
@@ -159,9 +178,6 @@ function bindHome() {
       $searchResults.appendChild(item);
     });
   });
-
-  $gradeFilter.addEventListener('change', () => { renderHome(); $search.value = ''; $subjects.classList.remove('hidden'); $searchResults.classList.add('hidden'); });
-  $examFilter.addEventListener('change', () => { renderHome(); $search.value = ''; $subjects.classList.remove('hidden'); $searchResults.classList.add('hidden'); });
 }
 
 function showSubjectTopics(subj, topics) {
@@ -197,6 +213,7 @@ $back.addEventListener('click', () => {
   $search.value = '';
   $subjects.classList.remove('hidden');
   $searchResults.classList.add('hidden');
+  renderHome();
 });
 
 $ttabs.forEach(tab => {
@@ -222,7 +239,7 @@ function renderRule() {
   $topicContent.appendChild(div);
 }
 
-// --- ТРЕНАЖЁР (универсальный: stress и orthography) ---
+// --- ТРЕНАЖЁР ---
 function renderTrainer() {
   if (currentTopic.type === 'stress') {
     renderStressTrainer();
@@ -512,6 +529,15 @@ function renderOrthoTrainer() {
   $topicContent.appendChild(feedback);
   $topicContent.appendChild(rule);
 
+  const hintBtn = document.createElement('button');
+  hintBtn.className = 'hint-btn-trainer';
+  hintBtn.textContent = '💡 Подсказка';
+  $topicContent.appendChild(hintBtn);
+
+  const hintText = document.createElement('div');
+  hintText.className = 'hint-text-trainer hidden';
+  $topicContent.appendChild(hintText);
+
   const nextBtn = document.createElement('button');
   nextBtn.className = 'next-btn';
   nextBtn.textContent = 'Дальше →';
@@ -530,6 +556,9 @@ function renderOrthoTrainer() {
     feedback.className = 'feedback';
     rule.textContent = '';
     rule.className = 'rule';
+    hintText.classList.add('hidden');
+    hintText.textContent = '';
+    hintBtn.style.display = 'block';
     optionsEl.innerHTML = '';
     current = pick();
     promptEl.textContent = current.prompt;
@@ -540,6 +569,11 @@ function renderOrthoTrainer() {
       btn.addEventListener('click', () => check(opt));
       optionsEl.appendChild(btn);
     });
+    hintBtn.onclick = () => {
+      hintText.textContent = '💡 ' + (current.note || currentTopic.rule_text || '');
+      hintText.classList.remove('hidden');
+      hintBtn.style.display = 'none';
+    };
   }
 
   function check(opt) {
@@ -558,13 +592,14 @@ function renderOrthoTrainer() {
       if (btn.textContent === current.answer) btn.classList.add('correct');
       else if (btn.textContent === opt && !isCorrect) btn.classList.add('wrong');
     });
+    hintBtn.style.display = 'none';
   }
 
   nextBtn.addEventListener('click', next);
   next();
 }
 
-// --- ТЕСТ (универсальный) ---
+// --- ТЕСТ ---
 function renderTest(customPool = null) {
   if (currentTopic.type === 'stress') {
     renderStressTest(customPool);
@@ -654,7 +689,6 @@ function renderStressTest(customPool = null) {
 
   function updateLiveStats() {
     if (testQuestions.length === 0) return;
-    const done = qIndex + (answered ? 1 : 0);
     const total = testQuestions.length;
     const acc = (correctCount + wrongCount) === 0
       ? 0

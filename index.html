@@ -21,22 +21,20 @@
     </div>
   </header>
   <main class="home-main">
-    <div class="filters-bar">
-      <select id="gradeFilter">
-        <option value="all">Все классы</option>
-        <option value="1">1 класс</option>
-        <option value="2">2 класс</option>
-        <option value="3">3 класс</option>
-        <option value="4">4 класс</option>
-        <option value="5-9">5–9 классы</option>
-        <option value="10-11">10–11 классы</option>
-      </select>
-      <select id="examFilter">
-        <option value="all">Все экзамены</option>
-        <option value="базовый">Базовый курс</option>
-        <option value="ОГЭ">ОГЭ</option>
-        <option value="ЕГЭ">ЕГЭ</option>
-      </select>
+    <div class="chip-row" id="gradeChips">
+      <button class="chip active" data-grade="all">Все классы</button>
+      <button class="chip" data-grade="1">1</button>
+      <button class="chip" data-grade="2">2</button>
+      <button class="chip" data-grade="3">3</button>
+      <button class="chip" data-grade="4">4</button>
+      <button class="chip" data-grade="5-9">5–9</button>
+      <button class="chip" data-grade="10-11">10–11</button>
+    </div>
+    <div class="chip-row" id="examChips">
+      <button class="chip active" data-exam="all">Все</button>
+      <button class="chip" data-exam="базовый">Базовый</button>
+      <button class="chip" data-exam="ОГЭ">ОГЭ</button>
+      <button class="chip" data-exam="ЕГЭ">ЕГЭ</button>
     </div>
     <div id="subjectsList" class="subjects"></div>
     <div id="searchResults" class="search-results hidden"></div>
