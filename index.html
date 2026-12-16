@@ -2,58 +2,62 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3a6fb0">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>Тренажёр ЕГЭ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ЕГЭ Тренажёр</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#1f2937">
+<link rel="icon" href="favicon.svg">
+<style>
+:root{--bg:#1f2937;--surface:#0f172a;--accent:#2563eb;--accent2:#dc2626;--text:#f1f5f9;--card:#1e293b;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.header{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}
+.logo{font-size:22px;font-weight:700;}
+.search{flex:1 1 300px;position:relative;}
+.search input{width:100%;padding:10px 14px 10px 44px;border:1px solid #334155;border-radius:12px;background:#1e293b;color:#fff;font-size:14px;}
+.search i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:14px;}
+.filters{display:flex;gap:8px;flex-wrap:wrap;}
+.chip{padding:8px 12px;border:1px solid #334155;border-radius:999px;background:#1e293b;font-size:13px;cursor:pointer;}
+.chip.active{background:var(--accent);border-color:var(--accent);}
+.grid{padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}
+.card{background:var(--surface);border:1px solid #334155;border-radius:16px;padding:18px;text-align:center;cursor:pointer;transition:.15s;}
+.card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.card h3{margin:0 0 8px;font-size:18px;}
+.card span{font-size:13px;color:#94a3b8;}
+.btn-row{display:flex;gap:12px;margin-top:16px;}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;cursor:pointer;transition:.15s;}
+.btn:hover{opacity:.9;}
+.btn.secondary{background:#374151;}
+.tabs{display:flex;gap:8px;margin:16px 0;}
+.tab{flex:1;padding:14px;border:2px solid transparent;border-radius:12px;background:#1e293b;cursor:pointer;font-size:15px;}
+.tab.active{border-color:var(--accent);background:var(--accent);color:#fff;}
+.content{padding:16px;}
+.rule{background:#0f172a;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px;line-height:1.5;}
+.formula{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;margin:8px 0;font-family:monospace;font-size:13px;color:#a5eaff;}
+.task{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:10px;}
+.q{font-weight:700;margin-bottom:8px;}
+.opts{display:flex;flex-direction:column;gap:10px;}
+.opt{padding:12px;border:1px solid #334155;border-radius:10px;background:#1e293b;cursor:pointer;font-size:14px;}
+.opt.selected{background:var(--accent);border-color:var(--accent);}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+.chip-item{padding:8px 12px;border:1px solid #334155;border-radius:999px;background:#1e293b;font-size:13px;cursor:pointer;}
+.chip-item.active{background:var(--accent);border-color:var(--accent);}
+.counter{display:flex;align-items:center;gap:6px;}
+.counter button{width:28px;height:28px;border:1px solid #334155;background:#1e293b;color:#fff;border-radius:10px;cursor:pointer;}
+.counter span{font-size:14px;}
+.msg{padding:12px;border-radius:10px;margin:10px 0;background:#374151;font-size:13px;}
+.hidden{display:none;}
+.footer{text-align:center;padding:16px;font-size:13px;color:#64748b;}
+</style>
 </head>
 <body>
-
-<div id="homeScreen" class="screen active">
-  <header>
-    <div class="home-title">Тренажёр ЕГЭ</div>
-    <div class="search-wrap">
-      <input id="searchInput" type="search" placeholder="Поиск по темам…" autocomplete="off">
-    </div>
-  </header>
-  <main class="home-main">
-    <div class="chip-row" id="gradeChips">
-      <button class="chip active" data-grade="all">Все классы</button>
-      <button class="chip" data-grade="1">1</button>
-      <button class="chip" data-grade="2">2</button>
-      <button class="chip" data-grade="3">3</button>
-      <button class="chip" data-grade="4">4</button>
-      <button class="chip" data-grade="5-9">5–9</button>
-      <button class="chip" data-grade="10-11">10–11</button>
-    </div>
-    <div class="chip-row" id="examChips">
-      <button class="chip active" data-exam="all">Все</button>
-      <button class="chip" data-exam="базовый">Базовый</button>
-      <button class="chip" data-exam="ОГЭ">ОГЭ</button>
-      <button class="chip" data-exam="ЕГЭ">ЕГЭ</button>
-    </div>
-    <div id="subjectsList" class="subjects"></div>
-    <div id="searchResults" class="search-results hidden"></div>
-  </main>
+<div class="header">
+  <div class="logo">ЕГЭ Тренажёр</div>
+  <div class="search"><input id="q" placeholder="Поиск по темам и заданиям"></div>
 </div>
-
-<div id="topicScreen" class="screen">
-  <header class="topic-header">
-    <button id="backBtn" class="back-btn">← Назад</button>
-    <div id="topicTitle" class="topic-title"></div>
-  </header>
-  <div class="topic-tabs">
-    <button class="ttab active" data-tab="rule">Правило</button>
-    <button class="ttab" data-tab="trainer">Тренажёр</button>
-    <button class="ttab" data-tab="test">Тест</button>
-  </div>
-  <main id="topicContent" class="topic-content"></main>
-</div>
-
+<div class="filters"></div>
+<div class="grid" id="home"></div>
+<div class="content hidden" id="page"></div>
+<div class="footer">Локальное приложение • без интернета работает</div>
 <script src="app.js"></script>
 </body>
-</html>
